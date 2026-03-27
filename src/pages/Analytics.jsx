@@ -6,7 +6,23 @@ import css from "../styles/global";
 const Analytics = () => {
   const [tab, setTab] = useState("sentiment");
   const [animate, setAnimate] = useState(false);
+  const [mlData, setMlData] = useState(null);
+  const [loading, setLoading] = useState(false);
+
   useEffect(() => { setTimeout(() => setAnimate(true), 100); }, []);
+
+  const runMLPipeline = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("http://127.0.0.1:5000/api/mock-analyze");
+      const data = await res.json();
+      setMlData(data);
+    } catch(err) {
+      console.error(err);
+      alert("Failed to connect to ML backend. Please ensure the Python server is running.");
+    }
+    setLoading(false);
+  };
 
   const wordCloudData = [
     { word: "Excellent", size: 28, color: "#4F46E5" }, { word: "Helpful", size: 22, color: "#0D9488" },
@@ -152,8 +168,8 @@ const Analytics = () => {
                       <stop offset="100%" stopColor="#0D9488" />
                     </linearGradient>
                   </defs>
-                  <circle cx="90" cy="90" r="70" fill="none" stroke="#F1F5F9" strokeWidth="20"/>
-                  <circle cx="90" cy="90" r="70" fill="none" stroke="url(#arc1)" strokeWidth="20" strokeDasharray="308 440" strokeDashoffset="110" strokeLinecap="round"/>
+                  <circle cx="90" cy="90" r="70" fill="none" stroke="#F1F5F9" strokeWidth="20" />
+                  <circle cx="90" cy="90" r="70" fill="none" stroke="url(#arc1)" strokeWidth="20" strokeDasharray="308 440" strokeDashoffset="110" strokeLinecap="round" />
                   <text x="90" y="82" textAnchor="middle" fontSize="24" fontWeight="800" fill="#1E293B">70%</text>
                   <text x="90" y="102" textAnchor="middle" fontSize="11" fill="#94A3B8">Reliability</text>
                 </svg>
@@ -185,19 +201,66 @@ const Analytics = () => {
 
       {tab === "reliability" && (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 20 }}>
-          {[["Overall Reliability", "70%", "#4F46E5", "Based on 1,847 responses"], ["Consistency Index", "78%", "#0D9488", "Answer pattern analysis"], ["Response Quality", "85%", "#7C3AED", "Completion + engagement"]].map(([label, val, color, sub]) => (
-            <div key={label} className="card" style={{ padding: 24, textAlign: "center" }}>
-              <div style={{ position: "relative", display: "inline-block", marginBottom: 16 }}>
-                <svg width="100" height="100" viewBox="0 0 100 100">
-                  <circle cx="50" cy="50" r="40" fill="none" stroke="#F1F5F9" strokeWidth="10"/>
-                  <circle cx="50" cy="50" r="40" fill="none" stroke={color} strokeWidth="10" strokeDasharray={`${parseInt(val) * 2.51} 251`} strokeDashoffset="63" strokeLinecap="round" style={{ transition: "stroke-dasharray 1.5s ease" }}/>
-                  <text x="50" y="55" textAnchor="middle" fontSize="18" fontWeight="800" fill="#1E293B">{val}</text>
-                </svg>
+          {!mlData ? (
+            <div className="card fade-in" style={{ padding: 48, gridColumn: "span 3", textAlign: "center", background: "#F8FAFC" }}>
+              <div style={{ width: 64, height: 64, background: "white", borderRadius: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 12px rgba(0,0,0,0.05)", marginBottom: 20 }}>
+                <Icon name="brain" size={32} color="#4F46E5" />
               </div>
-              <h3 style={{ fontSize: 14, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>{label}</h3>
-              <p style={{ fontSize: 12, color: "#94A3B8" }}>{sub}</p>
+              <h3 style={{ fontSize: 20, fontWeight: 800, color: "#1E293B", marginBottom: 8 }}>Intelligent Response Analysis</h3>
+              <p style={{ color: "#64748B", fontSize: 14, maxWidth: 500, margin: "0 auto 32px", lineHeight: 1.6 }}>
+                Run our trained Logistic Regression pipeline to extract behavioral features, evaluate consistency, and generate a reliability-weighted satisfaction score.
+              </p>
+              <button 
+                className="btn-primary" 
+                style={{ padding: "14px 32px", fontSize: 15 }}
+                onClick={runMLPipeline} 
+                disabled={loading}
+              >
+                {loading ? "Processing via Model..." : "Evaluate 100 Responses with ML"}
+              </button>
             </div>
-          ))}
+          ) : (
+            <>
+              {[
+                ["Normal Satisfaction Score", mlData.normal_score + "%", "#94A3B8", "Unweighted average"], 
+                ["Reliability Weighted Score", mlData.weighted_score + "%", "#4F46E5", `Diff: ${mlData.percent_difference > 0 ? '+' : ''}${mlData.percent_difference}%`], 
+                ["Overall Reliability", mlData.overall_reliability + "%", "#0D9488", "Average classification prob"]
+              ].map(([label, val, color, sub]) => (
+                <div key={label} className="card fade-in" style={{ padding: 24, textAlign: "center" }}>
+                  <div style={{ position: "relative", display: "inline-block", marginBottom: 16 }}>
+                    <svg width="100" height="100" viewBox="0 0 100 100">
+                      <circle cx="50" cy="50" r="40" fill="none" stroke="#F1F5F9" strokeWidth="10"/>
+                      <circle cx="50" cy="50" r="40" fill="none" stroke={color} strokeWidth="10" strokeDasharray={`${parseFloat(val) * 2.51} 251`} strokeDashoffset="63" strokeLinecap="round" style={{ transition: "stroke-dasharray 1.5s ease" }}/>
+                      <text x="50" y="55" textAnchor="middle" fontSize="18" fontWeight="800" fill="#1E293B">{val}</text>
+                    </svg>
+                  </div>
+                  <h3 style={{ fontSize: 14, fontWeight: 700, color: "#1E293B", marginBottom: 4 }}>{label}</h3>
+                  <p style={{ fontSize: 12, color: "#64748B" }}>{sub}</p>
+                </div>
+              ))}
+              
+              <div className="card fade-in" style={{ padding: 24, gridColumn: "span 3", animationDelay: "0.1s" }}>
+                <h3 style={{ fontSize: 14, fontWeight: 700, color: "#1E293B", marginBottom: 16 }}>Model Predictions (Class 1 Reliability Probability)</h3>
+                <div style={{ display: "flex", gap: "20px" }}>
+                  <div style={{ flex: 1, background: "#F0FDF4", padding: 20, borderRadius: 12, border: "1px solid #BBF7D0" }}>
+                    <div style={{ color: "#16A34A", fontWeight: "900", fontSize: 24, marginBottom: 4 }}>{mlData.reliability_distribution.high}%</div>
+                    <div style={{ fontSize: 13, color: "#14532D", fontWeight: 600 }}>High Reliability</div>
+                    <div style={{ fontSize: 11, color: "#16A34A", marginTop: 4 }}>P(Serious) &gt; 80%</div>
+                  </div>
+                  <div style={{ flex: 1, background: "#FFFBEB", padding: 20, borderRadius: 12, border: "1px solid #FDE68A" }}>
+                    <div style={{ color: "#D97706", fontWeight: "900", fontSize: 24, marginBottom: 4 }}>{mlData.reliability_distribution.medium}%</div>
+                    <div style={{ fontSize: 13, color: "#92400E", fontWeight: 600 }}>Medium Reliability</div>
+                    <div style={{ fontSize: 11, color: "#D97706", marginTop: 4 }}>P(Serious) 50% - 80%</div>
+                  </div>
+                  <div style={{ flex: 1, background: "#FEF2F2", padding: 20, borderRadius: 12, border: "1px solid #FECACA" }}>
+                    <div style={{ color: "#DC2626", fontWeight: "900", fontSize: 24, marginBottom: 4 }}>{mlData.reliability_distribution.low}%</div>
+                    <div style={{ fontSize: 13, color: "#7F1D1D", fontWeight: 600 }}>Low Reliability</div>
+                    <div style={{ fontSize: 11, color: "#DC2626", marginTop: 4 }}>P(Cas/Bot) &gt; 50%</div>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
 
           <div className="card" style={{ padding: 24, gridColumn: "span 3" }}>
             <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 16 }}>
